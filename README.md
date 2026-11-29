@@ -93,23 +93,46 @@ Se ejecutaron exitosamente dos pruebas unitarias, una por capa, sin errores ni f
 - Android Studio: clic derecho en `app/src/test` → **Run Tests** (con **Run Tests with Coverage** se ve el porcentaje de cobertura).
 - Terminal: `./gradlew testDebugUnitTest`
 
+
 ## APK firmada
 
-La aplicacion fue compilada en la variante Release y firmada mediante Android Studio.
+La aplicación fue compilada en la variante Release y firmada mediante Android Studio.
 
 - APK: Probadores_RinconSur.apk
 - Archivo de firma: Probadores_RinconSur.jks
 - Alias: rinconsur
 - Algoritmo: RSA de 2048 bits
 - Esquema de firma: APK Signature Scheme v2
-- Verificacion mediante apksigner: exitosa.
+- Verificación mediante apksigner: exitosa.
 
-La APK y el archivo JKS se entregan por separado al docente.
+Se desactivó la optimización de Release para solucionar un problema de compatibilidad durante la inicialización de Room.
 
-La clave de firma y sus contrasenas no se publican en GitHub.
+### Pruebas de ejecución del APK Release
 
-Para conectar la APK al backend local, iniciar el servidor, conectar el dispositivo por USB y ejecutar:
+- Instalación y apertura correcta de la aplicación.
+- Inicio de sesión mediante el microservicio.
+- Consumo de la API externa Open-Meteo.
+- Visualización de sedes y probadores.
+- Ocupación y liberación de probadores.
+- Creación de reportes con fotografías mediante CameraX.
+- Persistencia de registros y reportes en MySQL.
 
-    adb reverse tcp:8080 tcp:8080
+Todas las pruebas funcionales realizadas sobre el APK firmado fueron exitosas.
 
-La firma digital fue verificada correctamente. La prueba de ejecucion de la APK Release queda pendiente.
+Para conectar la APK al backend local, iniciar el servidor, conectar el dispositivo y ejecutar:
+
+```bash
+adb reverse tcp:8080 tcp:8080
+```
+
+### Evidencias de firma digital
+
+**Verificación mediante apksigner:**
+
+![Verificación de firma digital](docs/verificacion_firma_apk.png)
+
+**Archivos APK y JKS generados:**
+
+![Archivos de entrega](docs/apk_y_jks.png)
+
+El APK y el archivo JKS se entregan por separado al docente. La clave de firma y sus contraseñas no se publican en GitHub.
