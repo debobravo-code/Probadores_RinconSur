@@ -3,6 +3,15 @@
 **Integrantes:** Debora Bravo y Mikela Palma
 **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105) – Evaluación Parcial 4, Duoc UC
 
+## Organización del trabajo (Trello)
+
+Tablero del proyecto: https://trello.com/b/AlOV3eHe/probadores-rinconsur
+
+| Integrante | Tareas |
+|---|---|
+| Debora Bravo | Servidor y base de datos, conexión de la app con el servidor, clima, pruebas, firma del APK y QR, README |
+| Mikela Palma | Pantallas de la app, navegación y colores, cámara para fotos de prendas olvidadas |
+| Ambas | Entrega final y presentación |
 ## Descripción
 
 Aplicación móvil para gestionar los probadores de una tienda de ropa: ver su estado, registrar su uso y reportar prendas olvidadas con fotografía. Es la continuación de nuestro proyecto anterior (Room + Compose), ahora conectado a un microservicio propio (Spring Boot + MySQL) con Retrofit.
