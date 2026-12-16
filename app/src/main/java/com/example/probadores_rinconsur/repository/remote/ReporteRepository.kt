@@ -14,8 +14,12 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import retrofit2.Response
 import java.io.File
+import java.io.IOException
 
-/** Reportes de prenda olvidada: MySQL por Retrofit + copia local en Room. */
+/**
+ * Reportes de prenda olvidada: MySQL por Retrofit + copia local en Room.
+ * MODO SIN CONEXIÓN: si el backend no responde, el reporte y su foto se guardan solo en el teléfono.
+ */
 class ReporteRepository(
     private val api: ReporteApiService = RetrofitClient.reporteApiService,
     private val dao: ReporteDao = RinconSurApp.database.reporteDao(),
@@ -63,12 +67,29 @@ class ReporteRepository(
         val cuerpo = archivo.asRequestBody("image/jpeg".toMediaType())
         val parte = MultipartBody.Part.createFormData("archivo", archivo.name, cuerpo)
 
-        val respuesta = fotoApi.subirFoto(parte)
-        return if (respuesta.isSuccessful) respuesta.body()?.get("fotoUri") else null
+        return try {
+            val respuesta = fotoApi.subirFoto(parte)
+            if (respuesta.isSuccessful) respuesta.body()?.get("fotoUri") else null
+        } catch (e: IOException) {
+            // Sin conexión: la foto se queda en el teléfono y el reporte apunta al archivo local
+            fotoLocal
+        }
     }
 
     suspend fun crear(request: ReportePrendaRequest): Response<ReportePrenda> =
-        api.crearReporte(request).also { if (it.isSuccessful) refrescar() }
+        try {
+            api.crearReporte(request).also { if (it.isSuccessful) refrescar() }
+        } catch (e: IOException) {
+            // Sin conexión: el reporte se guarda solo en Room
+            val reporte = ReportePrenda(
+                probadorId = request.probadorId,
+                descripcion = request.descripcion.trim(),
+                fotoUri = request.fotoUri,
+                fechaMillis = System.currentTimeMillis()
+            )
+            dao.insertAll(listOf(reporte))
+            Response.success(reporte)
+        }
 
     suspend fun actualizar(id: Int, request: ReportePrendaRequest): Response<ReportePrenda> =
         api.actualizarReporte(id, request).also { if (it.isSuccessful) refrescar() }

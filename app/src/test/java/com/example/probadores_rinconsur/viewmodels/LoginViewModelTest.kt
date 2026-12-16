@@ -91,4 +91,17 @@ class LoginViewModelTest : StringSpec({
 
         viewModel.uiState.value shouldBe LoginUiState()
     }
+
+    "sin conexión, un usuario de prueba entra igual (modo sin conexión)" {
+        val repo = mockk<UserRepository>()
+        coEvery { repo.login(any()) } throws IOException("sin red")
+        val viewModel = LoginViewModel(repo)
+
+        viewModel.onEmailChange("admin@rinconsur.cl")
+        viewModel.onPasswordChange("admin123")
+        viewModel.login()
+
+        viewModel.uiState.value.loggedUser?.name shouldBe "Ana Castillo"
+        viewModel.uiState.value.error shouldBe null
+    }
 })

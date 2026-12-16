@@ -2,6 +2,7 @@ package com.example.probadores_rinconsur.repository
 
 import com.example.probadores_rinconsur.Retrofit.FotoApiService
 import com.example.probadores_rinconsur.Retrofit.ReporteApiService
+import com.example.probadores_rinconsur.Retrofit.dto.ReportePrendaRequest
 import com.example.probadores_rinconsur.repository.data.ReporteDao
 import com.example.probadores_rinconsur.repository.models.ReportePrenda
 import com.example.probadores_rinconsur.repository.remote.ReporteRepository
@@ -14,6 +15,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import retrofit2.Response
 import java.io.File
+import java.io.IOException
 
 /** Reportes: subida de fotos y sincronización con Room. */
 class ReporteRepositoryTest : StringSpec({
@@ -58,5 +60,19 @@ class ReporteRepositoryTest : StringSpec({
         ReporteRepository(api, dao, mockk()).eliminar(1)
 
         coVerify(exactly = 1) { dao.reemplazarTodo(listOf(restante)) }
+    }
+
+    "sin conexión, el reporte se guarda solo en Room" {
+        val api = mockk<ReporteApiService>()
+        val dao = daoSimulado()
+        coEvery { api.crearReporte(any()) } throws IOException("sin red")
+        coEvery { dao.insertAll(any()) } returns Unit
+
+        val respuesta = ReporteRepository(api, dao, mockk())
+            .crear(ReportePrendaRequest(2, "  Bufanda roja  ", null))
+
+        respuesta.isSuccessful shouldBe true
+        respuesta.body()?.descripcion shouldBe "Bufanda roja"
+        coVerify(exactly = 1) { dao.insertAll(any()) }
     }
 })

@@ -1,7 +1,9 @@
 package com.example.probadores_rinconsur.Retrofit
 
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
@@ -12,9 +14,18 @@ object RetrofitClient {
 
     const val PREFIJO_FOTOS = "/api/fotos/"
 
+    // Si el backend no responde en 3 segundos, la app pasa al modo sin conexión (Room)
+    private val cliente: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
+            .client(cliente)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
     }

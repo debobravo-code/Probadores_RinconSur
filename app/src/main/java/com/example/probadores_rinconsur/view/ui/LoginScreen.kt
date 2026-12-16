@@ -133,7 +133,7 @@ fun LoginScreen(viewModel: LoginViewModel, onLoginSuccess: () -> Unit) {
         Spacer(Modifier.height(16.dp))
 
         Text(
-            "Usuario de prueba: admin@rinconsur.cl / admin123",
+            "Usuarios de prueba: admin@rinconsur.cl / admin123 · maria@rinconsur.cl / personal123",
             style = MaterialTheme.typography.bodySmall
         )
     }

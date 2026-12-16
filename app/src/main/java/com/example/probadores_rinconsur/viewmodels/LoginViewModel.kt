@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.probadores_rinconsur.repository.remote.UserRepository
 import com.example.probadores_rinconsur.repository.models.User
 import com.example.probadores_rinconsur.Retrofit.dto.LoginRequest
+import com.example.probadores_rinconsur.repository.data.DatosDemo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,11 +94,14 @@ class LoginViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Sin conexión al backend: se prueba con los usuarios de ejemplo (modo sin conexión)
+                val usuarioDemo = DatosDemo.validar(state.email, state.password)
                 _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "No se pudo conectar con el servidor"
-                    )
+                    if (usuarioDemo != null) {
+                        it.copy(isLoading = false, loggedUser = usuarioDemo, password = "")
+                    } else {
+                        it.copy(isLoading = false, error = "No se pudo conectar con el servidor")
+                    }
                 }
             }
         }

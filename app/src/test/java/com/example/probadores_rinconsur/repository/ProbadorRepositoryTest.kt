@@ -4,6 +4,7 @@ import com.example.probadores_rinconsur.Retrofit.ProbadorApiService
 import com.example.probadores_rinconsur.Retrofit.dto.EstadoProbadorRequest
 import com.example.probadores_rinconsur.Retrofit.dto.OcupacionRequest
 import com.example.probadores_rinconsur.repository.data.ProbadorDao
+import com.example.probadores_rinconsur.repository.data.RegistroDao
 import com.example.probadores_rinconsur.repository.models.EstadoProbador
 import com.example.probadores_rinconsur.repository.models.Probador
 import com.example.probadores_rinconsur.repository.remote.ProbadorRepository
@@ -75,5 +76,49 @@ class ProbadorRepositoryTest : StringSpec({
 
         respuesta.code() shouldBe 409
         coVerify(exactly = 0) { api.listarProbadores() }
+    }
+
+    "sin conexión, ocupar se guarda en Room" {
+        val api = mockk<ProbadorApiService>()
+        val dao = daoSimulado()
+        coEvery { api.ocuparProbador(1, OcupacionRequest(2)) } throws IOException("sin red")
+        coEvery { dao.getById(1) } returns probador
+        coEvery { dao.insertAll(any()) } returns Unit
+
+        val respuesta = ProbadorRepository(api, dao).ocupar(1, 2)
+
+        respuesta.isSuccessful shouldBe true
+        respuesta.body()?.estado shouldBe EstadoProbador.OCUPADO
+        respuesta.body()?.cantidadPrendas shouldBe 2
+    }
+
+    "sin conexión, no se puede ocupar un probador que no está libre (409)" {
+        val api = mockk<ProbadorApiService>()
+        val dao = daoSimulado()
+        coEvery { api.ocuparProbador(1, any()) } throws IOException("sin red")
+        coEvery { dao.getById(1) } returns probador.copy(estado = EstadoProbador.OCUPADO)
+
+        val respuesta = ProbadorRepository(api, dao).ocupar(1, 1)
+
+        respuesta.code() shouldBe 409
+        coVerify(exactly = 0) { dao.insertAll(any()) }
+    }
+
+    "sin conexión, liberar guarda el uso en el historial local" {
+        val api = mockk<ProbadorApiService>()
+        val dao = daoSimulado()
+        val registroDao = mockk<RegistroDao>()
+        val ocupado = probador.copy(estado = EstadoProbador.OCUPADO, inicioOcupacion = 1_000L, cantidadPrendas = 3)
+        coEvery { api.liberarProbador(1) } throws IOException("sin red")
+        coEvery { dao.getById(1) } returns ocupado
+        coEvery { dao.insertAll(any()) } returns Unit
+        coEvery { registroDao.insertAll(any()) } returns Unit
+
+        val respuesta = ProbadorRepository(api, dao, registroDao).liberar(1)
+
+        respuesta.body()?.estado shouldBe EstadoProbador.LIBRE
+        coVerify(exactly = 1) {
+            registroDao.insertAll(match { it.single().cantidadPrendas == 3 && !it.single().prendaOlvidada })
+        }
     }
 })
