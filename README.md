@@ -47,36 +47,32 @@ Pantalla (Compose) → ViewModel → Repository ─┬→ Retrofit → Microserv
 
 ## Modo sin conexión (instalación por QR)
 
-Si la app se instala en un celular que no llega al backend (por ejemplo, desde el QR), igual se puede usar:
+Si la app se instala en un celular que no llega al backend (por ejemplo, desde el QR), igual funciona completa:
 
 - **Datos de ejemplo:** al instalarse, Room parte con los mismos datos del script `database/rinconsur_db.sql` del backend (sede, probadores, historial y reportes).
-- **Usuarios de prueba:** `admin@rinconsur.cl` / `admin123` (Administrador) y `maria@rinconsur.cl` / `personal123` (Personal).
-- **Funciona sin servidor:** iniciar sesión, ver probadores, ocuparlos, liberarlos, marcar prenda olvidada, crear reportes con foto, ver historial y estadísticas. Todo se guarda en Room con las mismas reglas del backend.
-- **Necesita servidor:** crear, editar o eliminar sedes, usuarios, tipos de usuario y probadores; editar o eliminar reportes; editar el historial.
+- **Usuarios de prueba:** `admin@rinconsur.cl` / `admin123` (Administrador) y `maria@rinconsur.cl` / `personal123` (Personal). Los usuarios creados sin conexión también pueden iniciar sesión.
+- **CRUD completo sin servidor:** sedes, probadores, reportes de prenda, usuarios y tipos de usuario se pueden crear, ver, editar y eliminar; además ocupar, liberar, marcar prenda olvidada y editar el historial. Todo se guarda en Room con **las mismas reglas del backend** (nombres repetidos → 409, no eliminar sedes con historial, tipo Administrador protegido, etc.).
 - Si el backend no responde en 3 segundos, la app usa Room. Cuando vuelve a conectarse, la copia local se reemplaza por los datos de MySQL (lo hecho sin conexión no se envía al servidor).
 
-Código: `repository/data/DatosDemo.kt` (datos y usuarios de ejemplo), `ProbadorRepository` y `ReporteRepository` (operaciones sin conexión).
+Código: `repository/data/DatosDemo.kt` (datos y usuarios de ejemplo), `repository/remote/SinConexion.kt` (ayudas comunes) y cada `Repository` (operaciones sin conexión).
 
 ### ¿Dónde funciona el CRUD completo?
 
 | | Emulador con backend encendido | Celular instalado por QR (sin backend) |
 |---|---|---|
-| Iniciar sesión | ✅ | ✅ (usuarios de prueba) |
-| Sedes, usuarios y tipos de usuario (crear, editar, eliminar) | ✅ | ❌ Solo ver |
-| Probadores (crear, editar, eliminar) | ✅ | ❌ Solo ver |
-| Ocupar, liberar y marcar prenda olvidada | ✅ | ✅ |
-| Reportes de prenda (crear) | ✅ | ✅ |
-| Reportes de prenda (editar, eliminar) | ✅ | ❌ Solo ver |
-| Historial (ver y editar) | ✅ | ✅ Ver · ❌ Editar |
+| Iniciar sesión | ✅ MySQL | ✅ Room (usuarios de prueba y creados en el teléfono) |
+| Sedes (crear, ver, editar, eliminar) | ✅ | ✅ |
+| Probadores (crear, ver, editar, eliminar, ocupar, liberar) | ✅ | ✅ |
+| Reportes de prenda con foto (crear, ver, editar, eliminar) | ✅ | ✅ |
+| Usuarios y asignación de sedes | ✅ | ✅ |
+| Tipos de usuario | ✅ | ✅ |
+| Historial (ver y editar) | ✅ | ✅ |
 | Estadísticas y clima | ✅ | ✅ |
-
-**CRUD completo:** funciona en el emulador con el backend encendido (Spring Boot + MySQL en Laragon), porque los cambios se guardan en MySQL.
-
-**Celular por QR:** el backend corre en el computador y no está publicado en internet, así que el celular no puede conectarse a él. La app usa el modo sin conexión (Room), que permite iniciar sesión, ver todos los datos y hacer la operación diaria de probadores, pero no las tareas de administración.
-
-Para usar el CRUD completo en un celular físico, el celular y el computador deben estar en la misma red WiFi y `BASE_URL` (en `RetrofitClient.kt`) debe tener la IP del computador.
+| Dónde se guardan los datos | MySQL (y copia en Room) | Solo en el teléfono (Room) |
 
 **Historial:** los registros no se eliminan por regla de negocio (son el registro de cada uso y alimentan las estadísticas); se crean solos al liberar un probador y se pueden corregir con *Editar registro*.
+
+**Seguridad:** sin conexión, las claves de los usuarios creados en el teléfono quedan guardadas en Room (es un modo de demostración). Con conexión, las claves solo se guardan en MySQL encriptadas con BCrypt.
 
 ## Organización del proyecto
 
@@ -143,10 +139,10 @@ Las pruebas no usan servidor ni base de datos reales: los repositorios, Retrofit
 | `viewmodels/ValidacionesTest` | Regla de solo letras y un espacio entre palabras. |
 | `repository/SedeRepositoryTest` | Al refrescar, la lista del servidor se guarda en Room. |
 | `repository/ProbadorRepositoryTest` | Error del servidor no toca Room, uso de Room sin conexión, ocupar, error 409 y operaciones sin conexión (ocupar, regla de probador no libre, liberar con historial). |
-| `repository/ReporteRepositoryTest` | Subida de fotos (archivo inexistente y existente), actualización de Room al eliminar y reporte guardado sin conexión. |
+| `repository/ReporteRepositoryTest` | Subida de fotos (archivo inexistente y existente), actualización de Room al eliminar, y sin conexión: crear, eliminar y eliminar inexistente (404). |
 | `repository/RegistroRepositoryTest` | Sin conexión Room queda igual; editar un registro actualiza Room. |
-| `repository/UserRepositoryTest` | La contraseña no se guarda en Room; sedes asignadas aceptadas y rechazadas. |
-| `repository/TipoUsuarioRepositoryTest` | Crear actualiza Room; un 409 no modifica Room. |
+| `repository/UserRepositoryTest` | La contraseña no se guarda en Room; sedes asignadas aceptadas y rechazadas; sin conexión, un usuario creado en el teléfono inicia sesión. |
+| `repository/TipoUsuarioRepositoryTest` | Crear actualiza Room; un 409 no modifica Room; sin conexión: Administrador protegido (403) y crear con el siguiente id. |
 
 - Android Studio: clic derecho en `app/src/test` → **Run Tests** (con **Run Tests with Coverage** se ve el porcentaje de cobertura).
 - Terminal: `./gradlew testDebugUnitTest`

@@ -96,6 +96,8 @@ class LoginViewModel(
             } catch (e: Exception) {
                 // Sin conexión al backend: se prueba con los usuarios de ejemplo (modo sin conexión)
                 val usuarioDemo = DatosDemo.validar(state.email, state.password)
+                    // o con un usuario creado sin conexión (guardado en Room)
+                    ?: runCatching { repo.loginLocal(state.email, state.password) }.getOrNull()
                 _uiState.update {
                     if (usuarioDemo != null) {
                         it.copy(isLoading = false, loggedUser = usuarioDemo, password = "")

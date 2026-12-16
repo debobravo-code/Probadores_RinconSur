@@ -3,7 +3,9 @@ package com.example.probadores_rinconsur.repository
 import com.example.probadores_rinconsur.Retrofit.FotoApiService
 import com.example.probadores_rinconsur.Retrofit.ReporteApiService
 import com.example.probadores_rinconsur.Retrofit.dto.ReportePrendaRequest
+import com.example.probadores_rinconsur.repository.data.ProbadorDao
 import com.example.probadores_rinconsur.repository.data.ReporteDao
+import com.example.probadores_rinconsur.repository.models.Probador
 import com.example.probadores_rinconsur.repository.models.ReportePrenda
 import com.example.probadores_rinconsur.repository.remote.ReporteRepository
 import io.kotest.core.spec.style.StringSpec
@@ -65,14 +67,39 @@ class ReporteRepositoryTest : StringSpec({
     "sin conexión, el reporte se guarda solo en Room" {
         val api = mockk<ReporteApiService>()
         val dao = daoSimulado()
+        val probadorDao = mockk<ProbadorDao>()
         coEvery { api.crearReporte(any()) } throws IOException("sin red")
         coEvery { dao.insertAll(any()) } returns Unit
+        coEvery { probadorDao.getById(2) } returns Probador(id = 2, numero = 1, sedeId = 2)
 
-        val respuesta = ReporteRepository(api, dao, mockk())
+        val respuesta = ReporteRepository(api, dao, mockk(), probadorDao, mockk())
             .crear(ReportePrendaRequest(2, "  Bufanda roja  ", null))
 
         respuesta.isSuccessful shouldBe true
         respuesta.body()?.descripcion shouldBe "Bufanda roja"
         coVerify(exactly = 1) { dao.insertAll(any()) }
+    }
+
+    "sin conexión, eliminar un reporte lo quita de Room" {
+        val api = mockk<ReporteApiService>()
+        val dao = mockk<ReporteDao>()
+        val r1 = ReportePrenda(id = 1, probadorId = 2, descripcion = "Gorro", fechaMillis = 1L)
+        val r2 = ReportePrenda(id = 2, probadorId = 2, descripcion = "Polera", fechaMillis = 2L)
+        every { dao.getAll() } returns flowOf(listOf(r1, r2))
+        coEvery { dao.reemplazarTodo(any()) } returns Unit
+        coEvery { api.eliminarReporte(1) } throws IOException("sin red")
+
+        val respuesta = ReporteRepository(api, dao, mockk()).eliminar(1)
+
+        respuesta.isSuccessful shouldBe true
+        coVerify(exactly = 1) { dao.reemplazarTodo(listOf(r2)) }
+    }
+
+    "sin conexión, eliminar un reporte que no existe responde 404" {
+        val api = mockk<ReporteApiService>()
+        val dao = daoSimulado()
+        coEvery { api.eliminarReporte(9) } throws IOException("sin red")
+
+        ReporteRepository(api, dao, mockk()).eliminar(9).code() shouldBe 404
     }
 })

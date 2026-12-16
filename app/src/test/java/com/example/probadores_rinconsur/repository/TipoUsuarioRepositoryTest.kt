@@ -13,6 +13,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
+import java.io.IOException
 
 /** Tipos de usuario: crear y sincronizar con Room. */
 class TipoUsuarioRepositoryTest : StringSpec({
@@ -43,5 +44,27 @@ class TipoUsuarioRepositoryTest : StringSpec({
 
         respuesta.code() shouldBe 409
         coVerify(exactly = 0) { dao.reemplazarTodo(any()) }
+    }
+
+    "sin conexión, el tipo Administrador no se puede editar (403)" {
+        val api = mockk<TipoUsuarioApiService>()
+        val dao = mockk<TipoUsuarioDao>()
+        every { dao.getAll() } returns flowOf(listOf(TipoUsuario(1, "Administrador"), TipoUsuario(3, "Personal")))
+        coEvery { api.actualizarTipoUsuario(1, any()) } throws IOException("sin red")
+
+        TipoUsuarioRepository(api, dao).actualizar(1, TipoUsuario(1, "Jefe")).code() shouldBe 403
+        coVerify(exactly = 0) { dao.insertAll(any()) }
+    }
+
+    "sin conexión, crear un tipo nuevo lo guarda en Room con el siguiente id" {
+        val api = mockk<TipoUsuarioApiService>()
+        val dao = mockk<TipoUsuarioDao>()
+        every { dao.getAll() } returns flowOf(listOf(TipoUsuario(1, "Administrador"), TipoUsuario(3, "Personal")))
+        coEvery { dao.insertAll(any()) } returns Unit
+        coEvery { api.crearTipoUsuario(any()) } throws IOException("sin red")
+
+        val respuesta = TipoUsuarioRepository(api, dao).crear(TipoUsuario(0, "Bodega"))
+
+        respuesta.body() shouldBe TipoUsuario(4, "Bodega")
     }
 })

@@ -69,4 +69,16 @@ class UserRepositoryTest : StringSpec({
         respuesta.code() shouldBe 400
         coVerify(exactly = 0) { s.usuarioSedeDao.reemplazarSedes(any(), any()) }
     }
+
+    "sin conexión, un usuario creado en el teléfono puede iniciar sesión" {
+        val s = Simulados()
+        every { s.dao.getAll() } returns
+            flowOf(listOf(User(10, "Pedro", "pedro@rinconsur.cl", "clave1", 3)))
+
+        val user = s.repositorio().loginLocal("Pedro@rinconsur.cl ", "clave1")
+
+        user?.id shouldBe 10
+        user?.password shouldBe ""   // la clave no se devuelve
+        s.repositorio().loginLocal("pedro@rinconsur.cl", "mala") shouldBe null
+    }
 })
