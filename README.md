@@ -56,7 +56,9 @@ Carpeta `app/src/main/java/com/example/probadores_rinconsur/`:
 |---|---|---|
 | GET | `https://api.open-meteo.com/v1/forecast?latitude=-33.45&longitude=-70.67&current=temperature_2m,weather_code&timezone=auto` | Clima en la pantalla de Inicio |
 
-### Microservicio propio (`http://localhost:8080`)
+### Microservicio propio (`http://10.0.2.2:8080` desde el emulador)
+
+El detalle de cada endpoint (cuerpos, respuestas y códigos de error) está en el README del backend: https://github.com/debobravo-code/rinconsur-backend
 
 | Recurso | Endpoints |
 |---|---|
@@ -75,28 +77,42 @@ Carpeta `app/src/main/java/com/example/probadores_rinconsur/`:
 2. Ejecutar el script `database/rinconsur_db.sql` del proyecto backend (no borra datos existentes). Usuarios de prueba: `admin@rinconsur.cl` y `maria@rinconsur.cl`.
 3. Ejecutar el backend (ver su README). Queda en el puerto 8080.
 4. Abrir este proyecto en Android Studio y esperar el Gradle Sync.
-5. Con el emulador o celular conectado, ejecutar en una terminal: `adb reverse tcp:8080 tcp:8080` (la app usa `http://127.0.0.1:8080/`).
-6. Presionar **Run**.
-7. Para que un usuario de tipo Personal vea probadores, un administrador debe asignarle sedes en **Usuarios → editar** (María ya trae la sede 2 con el script).
+5. Presionar **Run** con el emulador encendido. La app se conecta al backend en `http://10.0.2.2:8080/` (dirección con la que el emulador llega al PC).
+6. Para que un usuario de tipo Personal vea probadores, un administrador debe asignarle sedes en **Usuarios → editar** (María ya trae la sede 2 con el script).
 
-**Otra dirección del backend:** se cambia solo en `RetrofitClient.kt` (`BASE_URL`). Emulador sin `adb reverse`: `http://10.0.2.2:8080/`. Celular por WiFi: `http://IP-DEL-PC:8080/`.
+**Celular físico:** cambiar `BASE_URL` en `Retrofit/RetrofitClient.kt` por la IP del PC en la red WiFi (por ejemplo `http://192.168.1.10:8080/`); el PC y el celular deben estar en la misma red.
 
-## Pruebas unitarias (Kotest + MockK, Guía 15)
+## Pruebas unitarias (Kotest + MockK)
 
-Se ejecutaron exitosamente dos pruebas unitarias, una por capa, sin errores ni fallos:
+Las pruebas no usan servidor ni base de datos reales: los repositorios, Retrofit y Room se simulan con MockK.
 
 | Prueba | Qué comprueba |
 |---|---|
-| `viewmodels/SedeViewModelTest` | Una sede con nombre inválido no se guarda y se muestra el mensaje de error. |
-| `repository/SedeRepositoryTest` | Al refrescar, la lista que entrega el servidor se guarda en Room. |
+| `viewmodels/SedeViewModelTest` | Nombre inválido, tiempo de alerta fuera de rango y sede con registros (409). |
+| `viewmodels/LoginViewModelTest` | Campos vacíos, login correcto, credenciales inválidas (401), sin conexión y cerrar sesión. |
+| `viewmodels/ProbadorViewModelTest` | Máximo 4 prendas, ocupar, probador no libre (409), prenda olvidada y número repetido. |
+| `viewmodels/ReporteViewModelTest` | Foto que no se pudo subir, foto ya subida, reporte inexistente y aviso sin conexión. |
+| `viewmodels/UserViewModelTest` | Nombre inválido, crear con sedes, deshacer si fallan las sedes y email repetido. |
+| `viewmodels/TipoUsuarioViewModelTest` | Tipo con símbolos, crear tipo, tipo repetido y protección del Administrador. |
+| `viewmodels/HistorialViewModelTest` | Sin sesión no hay datos; el administrador ve todo y el personal solo sus sedes. |
+| `viewmodels/EstadisticasViewModelTest` | Usos, total, promedio y distribución de prendas por sede. |
+| `viewmodels/ClimaViewModelTest` | API externa: traducción del código de clima, respuesta correcta y sin conexión. |
+| `viewmodels/ValidacionesTest` | Regla de solo letras y un espacio entre palabras. |
+| `repository/SedeRepositoryTest` | Al refrescar, la lista del servidor se guarda en Room. |
+| `repository/ProbadorRepositoryTest` | Error del servidor no toca Room, uso de Room sin conexión, ocupar y error 409. |
+| `repository/ReporteRepositoryTest` | Subida de fotos (archivo inexistente y existente) y actualización de Room al eliminar. |
+| `repository/RegistroRepositoryTest` | Sin conexión Room queda igual; editar un registro actualiza Room. |
+| `repository/UserRepositoryTest` | La contraseña no se guarda en Room; sedes asignadas aceptadas y rechazadas. |
+| `repository/TipoUsuarioRepositoryTest` | Crear actualiza Room; un 409 no modifica Room. |
 
 - Android Studio: clic derecho en `app/src/test` → **Run Tests** (con **Run Tests with Coverage** se ve el porcentaje de cobertura).
 - Terminal: `./gradlew testDebugUnitTest`
 
+El backend tiene sus propias pruebas de controllers y services (ver README del backend).
 
 ## APK firmada
 
-La aplicación fue compilada en la variante Release y firmada mediante Android Studio.
+La aplicación se compila en la variante Release y se firma con la llave `Probadores_RinconSur.jks`.
 
 - APK: Probadores_RinconSur.apk
 - Archivo de firma: Probadores_RinconSur.jks
@@ -106,6 +122,27 @@ La aplicación fue compilada en la variante Release y firmada mediante Android S
 - Verificación mediante apksigner: exitosa.
 
 Se desactivó la optimización de Release para solucionar un problema de compatibilidad durante la inicialización de Room.
+
+### Configuración de la firma (reproducible)
+
+La firma está configurada en `app/build.gradle.kts` (`signingConfigs`) y lee los datos desde el archivo `keystore.properties`, que **no se sube a GitHub** porque contiene las contraseñas.
+
+Para generar el APK firmado:
+
+1. Copiar `Probadores_RinconSur.jks` en la raíz del proyecto (junto a `settings.gradle.kts`).
+2. Copiar `keystore.properties.example` con el nombre `keystore.properties` y completar las contraseñas:
+
+```properties
+storeFile=Probadores_RinconSur.jks
+storePassword=...
+keyAlias=rinconsur
+keyPassword=...
+```
+
+3. Ejecutar `./gradlew assembleRelease` (o en Android Studio: **Build → Generate App Bundles or APKs → Generate APKs** con la variante release).
+4. El APK firmado queda en `app/build/outputs/apk/release/app-release.apk`.
+
+Si `keystore.properties` no existe, el proyecto igual compila (sin firmar el Release), así cualquiera puede abrirlo.
 
 ### Pruebas de ejecución del APK Release
 
@@ -119,11 +156,7 @@ Se desactivó la optimización de Release para solucionar un problema de compati
 
 Todas las pruebas funcionales realizadas sobre el APK firmado fueron exitosas.
 
-Para conectar la APK al backend local, iniciar el servidor, conectar el dispositivo y ejecutar:
-
-```bash
-adb reverse tcp:8080 tcp:8080
-```
+La APK se conecta al backend en `http://10.0.2.2:8080/` (emulador). Para un celular físico ver la sección **Cómo ejecutar**.
 
 ### Evidencias de firma digital
 

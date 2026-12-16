@@ -1,0 +1,62 @@
+package com.example.probadores_rinconsur.repository
+
+import com.example.probadores_rinconsur.Retrofit.FotoApiService
+import com.example.probadores_rinconsur.Retrofit.ReporteApiService
+import com.example.probadores_rinconsur.repository.data.ReporteDao
+import com.example.probadores_rinconsur.repository.models.ReportePrenda
+import com.example.probadores_rinconsur.repository.remote.ReporteRepository
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
+import retrofit2.Response
+import java.io.File
+
+/** Reportes: subida de fotos y sincronización con Room. */
+class ReporteRepositoryTest : StringSpec({
+
+    fun daoSimulado() = mockk<ReporteDao>().also {
+        every { it.getAll() } returns flowOf(emptyList())
+        coEvery { it.reemplazarTodo(any()) } returns Unit
+    }
+
+    "una foto que no existe en el teléfono no se envía al servidor" {
+        val fotoApi = mockk<FotoApiService>()
+        val repo = ReporteRepository(mockk(), daoSimulado(), fotoApi)
+
+        val ruta = repo.subirFoto("file:///no/existe/foto.jpg")
+
+        ruta shouldBe null
+        coVerify(exactly = 0) { fotoApi.subirFoto(any()) }
+    }
+
+    "una foto existente se sube y devuelve la ruta del servidor" {
+        val fotoApi = mockk<FotoApiService>()
+        coEvery { fotoApi.subirFoto(any()) } returns
+            Response.success(mapOf("fotoUri" to "/api/fotos/abc.jpg"))
+        val repo = ReporteRepository(mockk(), daoSimulado(), fotoApi)
+
+        // Archivo temporal que simula la foto tomada con la cámara
+        val foto = File.createTempFile("prenda", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+        val ruta = repo.subirFoto("file://" + foto.absolutePath)
+
+        ruta shouldBe "/api/fotos/abc.jpg"
+        foto.delete()
+    }
+
+    "al eliminar un reporte se actualiza la copia de Room" {
+        val api = mockk<ReporteApiService>()
+        val dao = daoSimulado()
+        val restante = ReportePrenda(id = 2, probadorId = 1, descripcion = "Gorro", fechaMillis = 1L)
+        coEvery { api.eliminarReporte(1) } returns Response.success(Unit)
+        coEvery { api.listarReportes() } returns Response.success(listOf(restante))
+
+        ReporteRepository(api, dao, mockk()).eliminar(1)
+
+        coVerify(exactly = 1) { dao.reemplazarTodo(listOf(restante)) }
+    }
+})

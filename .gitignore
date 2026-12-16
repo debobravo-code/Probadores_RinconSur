@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Firma del APK: las contraseñas y la llave no se publican
+keystore.properties
+*.jks
+*.keystore

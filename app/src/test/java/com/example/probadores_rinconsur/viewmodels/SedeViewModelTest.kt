@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import com.example.probadores_rinconsur.repository.models.Sede
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.Response
 
 /**
  * Prueba 1 (ViewModel): una sede con un nombre inválido no se guarda
@@ -39,5 +42,29 @@ class SedeViewModelTest : StringSpec({
         viewModel.message.value shouldBe
             "El nombre solo puede contener letras y un espacio entre palabras"
         coVerify(exactly = 0) { repo.crear(any()) }
+    }
+
+    "un tiempo de alerta fuera de rango no se guarda" {
+        val repo = mockk<SedeRepository>()
+        every { repo.sedes } returns flowOf(emptyList())
+        coEvery { repo.refrescar() } returns true
+        val viewModel = SedeViewModel(repo)
+
+        viewModel.save(0, "Santiago Sur", "90", "3")
+
+        viewModel.message.value shouldBe "El tiempo de alerta debe estar entre 5 y 60 minutos"
+        coVerify(exactly = 0) { repo.crear(any()) }
+    }
+
+    "no se puede eliminar una sede con registros (409)" {
+        val repo = mockk<SedeRepository>()
+        every { repo.sedes } returns flowOf(emptyList())
+        coEvery { repo.refrescar() } returns true
+        coEvery { repo.eliminar(1) } returns Response.error(409, "".toResponseBody(null))
+        val viewModel = SedeViewModel(repo)
+
+        viewModel.delete(Sede(1, "Santiago Norte", 15))
+
+        viewModel.message.value shouldBe "No se puede eliminar la sede: tiene registros asociados"
     }
 })
